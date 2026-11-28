@@ -82,6 +82,12 @@ local custom_radial = HUDManager.set_teammate_custom_radial
 		managers.gui_data:layout_scaled_fullscreen_workspace(managers.hud._saferect)
 	end)
 
+	Hooks:PreHook(HUDManager, "_setup_player_info_hud_pd2", "vhp_hide_resto_hostages", function(self)
+		if VHUDPlus.ensure_hudassaultcorner_hostages_hook then
+			VHUDPlus:ensure_hudassaultcorner_hostages_hook()
+		end
+	end)
+
 	core:module("CoreGuiDataManager")
 	function GuiDataManager:layout_scaled_fullscreen_workspace(ws)
 		if (_G.VHUDPlus and _G.VHUDPlus.IsRestorationHUDEnabled and _G.VHUDPlus:IsRestorationHUDEnabled()) or HSAS or NepgearsyHUDReborn or _G.IS_VR then return end
@@ -202,31 +208,51 @@ elseif string.lower(RequiredScript) == "lib/managers/objectinteractionmanager" t
 
 elseif string.lower(RequiredScript) == "lib/managers/hud/hudassaultcorner" then
 	local function hide_hostages_panel_if_needed(corner)
-		if VHUDPlus:getSetting({"HUDList", "ENABLED"}, true) and not VHUDPlus:getSetting({"HUDList", "ORIGNIAL_HOSTAGE_BOX"}, false) then
+		if corner and VHUDPlus:getSetting({"HUDList", "ENABLED"}, true) and not VHUDPlus:getSetting({"HUDList", "ORIGNIAL_HOSTAGE_BOX"}, false) then
 			local hostages_panel = corner._hud_panel and corner._hud_panel:child("hostages_panel")
 			if alive(hostages_panel) then
 				hostages_panel:set_alpha(0)
 				hostages_panel:set_visible(false)
+				for _, child_name in ipairs({ "num_hostages", "hostages_icon" }) do
+					local child = hostages_panel:child(child_name)
+					if alive(child) then
+						child:set_alpha(0)
+						child:set_visible(false)
+					end
+				end
 			end
 		end
 	end
 
-	local HUDAssaultCorner_init = HUDAssaultCorner.init
-	function HUDAssaultCorner:init(...)
-		HUDAssaultCorner_init(self, ...)
-		hide_hostages_panel_if_needed(self)
-	end
+	function VHUDPlus:ensure_hudassaultcorner_hostages_hook()
+		if not HUDAssaultCorner then return end
 
-	for _, fn_name in ipairs({ "set_control_info", "_set_hostages_offseted", "sync_set_assault_mode", "show_point_of_no_return_timer", "hide_point_of_no_return_timer", "_start_assault", "_end_assault" }) do
-		local orig_fn = HUDAssaultCorner[fn_name]
-		if type(orig_fn) == "function" then
-			HUDAssaultCorner[fn_name] = function(self, ...)
-				local res = orig_fn(self, ...)
+		if HUDAssaultCorner._vhp_hostages_hooked_init ~= HUDAssaultCorner.init then
+			local orig_init = HUDAssaultCorner.init
+			local wrapped_init = function(self, ...)
+				orig_init(self, ...)
 				hide_hostages_panel_if_needed(self)
-				return res
+			end
+			HUDAssaultCorner.init = wrapped_init
+			HUDAssaultCorner._vhp_hostages_hooked_init = wrapped_init
+		end
+
+		HUDAssaultCorner._vhp_wrapped_fns = HUDAssaultCorner._vhp_wrapped_fns or {}
+		for _, fn_name in ipairs({ "set_control_info", "_show_hostages", "_set_hostage_offseted", "_set_hostages_offseted", "sync_set_assault_mode", "show_point_of_no_return_timer", "hide_point_of_no_return_timer", "_start_assault", "_end_assault" }) do
+			local orig_fn = HUDAssaultCorner[fn_name]
+			if type(orig_fn) == "function" and HUDAssaultCorner._vhp_wrapped_fns[fn_name] ~= orig_fn then
+				local wrapped_fn = function(self, ...)
+					local res = orig_fn(self, ...)
+					hide_hostages_panel_if_needed(self)
+					return res
+				end
+				HUDAssaultCorner[fn_name] = wrapped_fn
+				HUDAssaultCorner._vhp_wrapped_fns[fn_name] = wrapped_fn
 			end
 		end
 	end
+
+	VHUDPlus:ensure_hudassaultcorner_hostages_hook()
 elseif string.lower(RequiredScript) == "lib/tweak_data/levelstweakdata" then
     local _get_music_event_orig = LevelsTweakData.get_music_event
     function LevelsTweakData:get_music_event(stage)

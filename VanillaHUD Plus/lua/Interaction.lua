@@ -13,16 +13,26 @@ if string.lower(RequiredScript) == "lib/units/beings/player/states/playerstandar
 	local _do_melee_damage_original = PlayerStandard._do_melee_damage
 	local _check_action_throw_grenade_original = PlayerStandard._check_action_throw_grenade
 
-	function PlayerStandard:_update_interaction_timers(t, ...)
-		self:_check_interaction_locked(t)
-		return _update_interaction_timers_original(self, t, ...)
-	end
-
-	function PlayerStandard:_check_action_interact(t, input, ...)
+	local function vhp_check_action_interact(self, t, input, ...)
 		if not self:_check_interact_toggle(t, input) then
 			return _check_action_interact_original(self, t, input, ...)
 		end
 	end
+
+	local function ensure_interact_hook()
+		if PlayerStandard._check_action_interact ~= vhp_check_action_interact then
+			_check_action_interact_original = PlayerStandard._check_action_interact
+			PlayerStandard._check_action_interact = vhp_check_action_interact
+		end
+	end
+
+	function PlayerStandard:_update_interaction_timers(t, ...)
+		ensure_interact_hook()
+		self:_check_interaction_locked(t)
+		return _update_interaction_timers_original(self, t, ...)
+	end
+
+	PlayerStandard._check_action_interact = vhp_check_action_interact
 
 	function PlayerStandard:_check_interaction_locked(t)
 		PlayerStandard.LOCK_MODE = VHUDPlus:getSetting({"INTERACTION", "LOCK_MODE"}, 3)						--Lock interaction, if MIN_TIMER_DURATION is longer then total interaction time, or current interaction time
@@ -73,6 +83,7 @@ if string.lower(RequiredScript) == "lib/units/beings/player/states/playerstandar
 		["jerry1"] = true
 	}
 	function PlayerStandard:enter(...)
+		ensure_interact_hook()
 		enter_original(self, ...)
 		if hide_int_state[managers.player:current_state()] and (self._state_data.show_reload or self._state_data.show_melee) then
 			managers.hud:hide_interaction_bar(false)
