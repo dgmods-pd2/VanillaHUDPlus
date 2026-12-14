@@ -91,7 +91,7 @@ if string.lower(RequiredScript) == "lib/managers/menu/contractboxgui" then
 	function ContractBoxGui:update(t, dt, ...)
 		update_original(self, t, dt, ...)
 
-		if self._loadout_visible then
+		if self._loadout_visible and self._peer_loadout then
 			for _, panel in ipairs(self._peer_loadout) do
 				if panel:enabled() then
 					panel:update(t, dt)
@@ -103,7 +103,7 @@ if string.lower(RequiredScript) == "lib/managers/menu/contractboxgui" then
 	function ContractBoxGui:update_character_menu_state(peer_id, ...)
 		update_character_menu_state_original(self, peer_id, ...)
 
-		if self._peer_loadout[peer_id] then
+		if self._peer_loadout and self._peer_loadout[peer_id] then
 			self:update_loadout_panel(peer_id)
 		end
 	end
@@ -112,7 +112,7 @@ if string.lower(RequiredScript) == "lib/managers/menu/contractboxgui" then
 		update_bg_state_original(self, peer_id, ...)
 
 		-- Re-Hide Chat
-		if managers.menu_component and self._loadout_visible then
+		if managers.menu_component and self._loadout_visible and self._peer_loadout then
 			if self._peer_loadout[peer_id] and self._peer_loadout[peer_id]:local_peer() then
 				managers.menu_component:hide_game_chat_gui()
 			end
